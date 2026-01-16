@@ -74,4 +74,5 @@ app.MapDelete("/goals/{id}", (string id, GoalsController controller) =>
 })
 .WithName("DeleteGoal");
 
-app.Run();
+await app.RunAsync();
+
