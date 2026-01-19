@@ -1,32 +1,33 @@
-import { api } from './api';
-import { Goal } from '../types/goal';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from './api';
+import type { Goal } from '../types/goal';
 
+// Query keys
+export const goalKeys = {
+  all: ['goals'] as const,
+  details: (id: string) => ['goals', id] as const,
+};
+
+//API functions
 export const goalService = {
   // Get all goals
-  async getGoals(): Promise<Goal[]> {
-    const response = await api.get<Goal[]>('/goals');
-    return response.data;
-  },
-
-  // Get a single goal by id
-  async getGoalById(id: string): Promise<Goal> {
-    const response = await api.get<Goal>(`/goals/${id}`);
-    return response.data;
-  },
-
-  // Create a new goal
-  async createGoal(goal: Omit<Goal, 'id'>): Promise<Goal> {
-    const response = await api.post<Goal>('/goals', goal);
-    return response.data;
-  },
-
-  // Update an existing goal
-  async updateGoal(id: string, goal: Goal): Promise<void> {
-    await api.put(`/goals/${id}`, goal);
-  },
-
-  // Delete a goal
-  async deleteGoal(id: string): Promise<void> {
-    await api.delete(`/goals/${id}`);
-  },
+ getGoals: () => apiClient<Goal[]>('/goals'),
+ getGoal: (id: string) => apiClient<Goal>(`/goals/${id}`),
+ createGoal: (goal: Omit<Goal, 'id'>) => apiClient<Goal>('/goals', {
+    method: 'POST',
+    body: JSON.stringify(goal),
+  }),
+  updateGoal: (id: string, goal: Goal) => apiClient<void>(`/goals/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(goal),
+  }),
+  deleteGoal: (id: string) => apiClient<void>(`/goals/${id}`, {
+    method: 'DELETE',
+  }),
+};
+// React Query hooks
+export const useGoals = () => {
+  return useQuery({
+    queryKey: goalKeys.all, 
+    queryFn: goalService.getGoals});
 };
