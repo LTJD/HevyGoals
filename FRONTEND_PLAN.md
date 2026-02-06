@@ -1,0 +1,448 @@
+# Frontend Development Plan: Login & Goals Management
+
+This plan outlines how to build the React frontend for HevyGoals with Google OAuth authentication and full CRUD operations for Goals.
+
+## Stack Decisions
+
+- ✅ **UI Components**: Shadcn/ui (Tailwind-based, copy-paste components)
+- ✅ **Styling**: Tailwind CSS
+- ✅ **Routing**: React Router v7
+- ✅ **Forms**: React Hook Form + Zod validation
+- ✅ **Data Fetching**: React Query (TanStack Query - already installed)
+- ✅ **State Management**: React Context for auth + React Query for server state
+- ✅ **Auth Flow**: Redirect-based Google OAuth
+
+## Current Status
+
+**What's Already Built:**
+- ✅ API client service ([services/api.ts](HevyGoalsApp/src/services/api.ts))
+- ✅ Goal service with CRUD operations ([services/goalService.ts](HevyGoalsApp/src/services/goalService.ts))
+- ✅ TypeScript types ([types/goal.ts](HevyGoalsApp/src/types/goal.ts))
+- ✅ React Query integration
+- ✅ Vite build configuration
+
+**What Needs to Be Built:**
+- ❌ All UI components
+- ❌ Routing system
+- ❌ Authentication flow
+- ❌ Pages (Home, Login, Goals)
+- ❌ Forms for creating/editing goals
+- ❌ Layout components
+
+---
+
+## Phase 1: Setup Foundation
+
+### 1.1 Install Dependencies
+```bash
+cd HevyGoalsApp
+
+# Routing
+npm install react-router react-router-dom
+
+# Forms & Validation
+npm install react-hook-form zod @hookform/resolvers
+
+# Tailwind CSS
+npm install -D tailwindcss postcss autoprefixer
+npx tailwindcss init -p
+
+# Shadcn/ui
+npx shadcn@latest init
+
+# Utilities
+npm install date-fns
+```
+
+**Tasks:**
+- [ ] Install all dependencies
+- [ ] Answer Shadcn prompts (choose TypeScript, Tailwind, etc.)
+
+### 1.2 Configure Tailwind CSS
+- [ ] Create/update `tailwind.config.js` with theme
+- [ ] Update [index.css](HevyGoalsApp/src/styles/index.css) with Tailwind directives
+- [ ] Remove default Vite styles from [App.css](HevyGoalsApp/src/styles/App.css)
+- [ ] Test Tailwind is working
+
+### 1.3 Setup Routing Structure
+- [ ] Create [router.tsx](HevyGoalsApp/src/router.tsx) with route definitions
+- [ ] Create [pages/HomePage.tsx](HevyGoalsApp/src/pages/HomePage.tsx)
+- [ ] Create [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx)
+- [ ] Create [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
+- [ ] Create [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx)
+- [ ] Update [App.tsx](HevyGoalsApp/src/App.tsx) to use RouterProvider
+
+**Key Routes:**
+- `/` - Home page (landing)
+- `/login` - Login page with Google OAuth button
+- `/goals` - Goals list (protected)
+- `/auth/callback` - OAuth callback handler
+
+---
+
+## Phase 2: Authentication
+
+### 2.1 Create Auth Service Layer
+- [ ] Create [services/authService.ts](HevyGoalsApp/src/services/authService.ts)
+- [ ] Implement `initiateLogin()` → redirects to API `/auth/login`
+- [ ] Implement `logout()` → calls API `/auth/logout`
+- [ ] Implement `getCurrentUser()` → fetches from `/auth/me`
+- [ ] Implement `handleAuthCallback()` → processes OAuth redirect
+
+### 2.2 Build Auth Context
+- [ ] Create [contexts/AuthContext.tsx](HevyGoalsApp/src/contexts/AuthContext.tsx)
+- [ ] Provide: `user`, `isAuthenticated`, `isLoading`, `login()`, `logout()`
+- [ ] Use React Query to fetch/cache current user
+- [ ] Add `AuthProvider` wrapper in [App.tsx](HevyGoalsApp/src/App.tsx)
+
+### 2.3 Create Protected Route Component
+- [ ] Create [components/common/ProtectedRoute.tsx](HevyGoalsApp/src/components/common/ProtectedRoute.tsx)
+- [ ] Check auth status from context
+- [ ] Redirect to `/login` if not authenticated
+- [ ] Show loading spinner while checking
+
+### 2.4 Build Login UI
+- [ ] Install Shadcn/ui `button` component: `npx shadcn@latest add button`
+- [ ] Update [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx) with Google login button
+- [ ] Add click handler that calls `login()` from auth context
+- [ ] Update [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx) to handle redirect
+
+**Login Flow:**
+1. User clicks "Login with Google"
+2. Frontend redirects to API: `http://localhost:7000/auth/login`
+3. API redirects to Google OAuth
+4. Google redirects back to API: `/auth/google-callback`
+5. API redirects to frontend: `/auth/callback?userId={id}`
+6. Frontend verifies user and redirects to `/goals`
+
+### 2.5 Build Layout Components
+- [ ] Install Shadcn/ui `avatar`: `npx shadcn@latest add avatar`
+- [ ] Create [components/layout/Header.tsx](HevyGoalsApp/src/components/layout/Header.tsx)
+  - Show app logo/name
+  - Display user info (if authenticated)
+  - Logout button
+- [ ] Create [components/layout/Layout.tsx](HevyGoalsApp/src/components/layout/Layout.tsx)
+  - Wraps Header + main content
+  - Used in authenticated pages
+
+**Test Checkpoint:**
+- [ ] Can login with Google and see authenticated state
+- [ ] Can logout and return to login page
+- [ ] Protected routes redirect to login when not authenticated
+
+---
+
+## Phase 3: Goals Feature - Display
+
+### 3.1 Install UI Components for Goals
+```bash
+npx shadcn@latest add card
+npx shadcn@latest add badge
+npx shadcn@latest add progress
+npx shadcn@latest add skeleton
+```
+
+- [ ] Install all Shadcn components listed above
+
+### 3.2 Build Goal Card Component
+- [ ] Create [features/goals/components/GoalCard.tsx](HevyGoalsApp/src/features/goals/components/GoalCard.tsx)
+- [ ] Display goal name and description
+- [ ] Show goal type as a badge
+- [ ] Show progress bar (currentValue / targetValue)
+- [ ] Format and display target date (use date-fns)
+- [ ] Add Edit and Delete buttons (handlers as props)
+
+**Goal Card Layout:**
+```
+┌─────────────────────────────────┐
+│ Goal Name              [Type]   │
+│ Description text here...        │
+│                                 │
+│ Progress: ████████░░░░ 60%     │
+│ Target: Jan 15, 2026            │
+│                                 │
+│ [Edit] [Delete]                 │
+└─────────────────────────────────┘
+```
+
+### 3.3 Build Goal List Component
+- [ ] Create [features/goals/components/GoalList.tsx](HevyGoalsApp/src/features/goals/components/GoalList.tsx)
+- [ ] Use `useGoals()` hook from [goalService.ts](HevyGoalsApp/src/services/goalService.ts)
+- [ ] Map goals to `GoalCard` components
+- [ ] Show loading skeletons while fetching
+- [ ] Show empty state when no goals exist
+- [ ] Use responsive grid layout (3 cols desktop, 2 tablet, 1 mobile)
+
+### 3.4 Update Goals Page
+- [ ] Update [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
+- [ ] Wrap in `Layout` component
+- [ ] Add page header with title
+- [ ] Add "Create Goal" button
+- [ ] Render `GoalList` component
+- [ ] Make route protected with `ProtectedRoute`
+
+**Test Checkpoint:**
+- [ ] Can see list of goals after login
+- [ ] Loading state shows skeleton cards
+- [ ] Empty state shows "No goals yet" message
+
+---
+
+## Phase 4: Goals Feature - Create
+
+### 4.1 Install Form Components
+```bash
+npx shadcn@latest add form
+npx shadcn@latest add input
+npx shadcn@latest add textarea
+npx shadcn@latest add select
+npx shadcn@latest add calendar
+npx shadcn@latest add popover
+npx shadcn@latest add label
+```
+
+- [ ] Install all Shadcn form components
+
+### 4.2 Create Form Schema
+- [ ] Create [features/goals/schemas/goalSchema.ts](HevyGoalsApp/src/features/goals/schemas/goalSchema.ts)
+- [ ] Define Zod schema with validation rules:
+  - Name: required, min 3 chars, max 100 chars
+  - Description: required, max 500 chars
+  - TargetDate: required, date in future
+  - Type: required, one of enum values
+  - TargetValue: required, positive number
+
+### 4.3 Build Goal Form Component
+- [ ] Create [features/goals/components/GoalForm.tsx](HevyGoalsApp/src/features/goals/components/GoalForm.tsx)
+- [ ] Use React Hook Form with Zod resolver
+- [ ] Add form fields:
+  - Name (text input)
+  - Description (textarea)
+  - Target Date (date picker with calendar)
+  - Type (select dropdown with GoalType options)
+  - Target Value (number input)
+- [ ] Add form validation with error messages
+- [ ] Handle submit: create new goal or update existing
+- [ ] Accept optional `goal` prop for edit mode
+- [ ] Show loading state on submit button
+
+### 4.4 Create Goal Dialog
+- [ ] Install Shadcn `dialog`: `npx shadcn@latest add dialog`
+- [ ] Create [features/goals/components/GoalDialog.tsx](HevyGoalsApp/src/features/goals/components/GoalDialog.tsx)
+- [ ] Wrap `GoalForm` in modal
+- [ ] Accept `open`, `onClose`, `goal?` props
+- [ ] Title: "Create Goal" or "Edit Goal" based on mode
+- [ ] Close dialog on successful submission
+
+### 4.5 Wire Up Create Flow
+- [ ] Update [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
+- [ ] Add state for dialog open/close and selected goal
+- [ ] "Create Goal" button opens dialog with no goal
+- [ ] Use `createGoal` mutation from goalService
+- [ ] Show success toast on creation
+- [ ] List auto-refreshes via React Query
+
+**Test Checkpoint:**
+- [ ] Click "Create Goal" opens modal with empty form
+- [ ] Fill form with valid data and submit → new goal appears
+- [ ] Form validation shows errors for invalid input
+- [ ] Can't submit with missing required fields
+
+---
+
+## Phase 5: Goals Feature - Edit & Delete
+
+### 5.1 Add Edit Functionality
+- [ ] Update `GoalCard` edit button to pass goal to dialog
+- [ ] Update `GoalDialog` to accept goal prop
+- [ ] `GoalForm` pre-fills fields when goal provided
+- [ ] Submit calls `updateGoal` mutation instead of `createGoal`
+- [ ] Show success toast on update
+- [ ] List auto-refreshes after update
+
+### 5.2 Add Delete Functionality
+- [ ] Install Shadcn `alert-dialog`: `npx shadcn@latest add alert-dialog`
+- [ ] Create [features/goals/components/DeleteGoalDialog.tsx](HevyGoalsApp/src/features/goals/components/DeleteGoalDialog.tsx)
+- [ ] Show confirmation: "Are you sure you want to delete '{goalName}'?"
+- [ ] Add Cancel and Delete buttons
+- [ ] Update `GoalCard` delete button to open confirmation
+- [ ] On confirm, call `deleteGoal` mutation
+- [ ] Show success toast on deletion
+- [ ] List auto-refreshes after deletion
+
+### 5.3 Error Handling & Toasts
+- [ ] Install Shadcn `toast`: `npx shadcn@latest add toast`
+- [ ] Install `sonner` for better toast UI: `npm install sonner`
+- [ ] Add `Toaster` component to [App.tsx](HevyGoalsApp/src/App.tsx)
+- [ ] Show success toasts for create/update/delete
+- [ ] Show error toasts on API failures
+- [ ] Disable buttons during mutations (show loading spinner)
+
+**Test Checkpoint:**
+- [ ] Click edit on goal → form pre-filled with data
+- [ ] Update goal → changes reflected in list
+- [ ] Click delete → shows confirmation dialog
+- [ ] Confirm delete → goal removed from list
+- [ ] All actions show success/error toasts
+
+---
+
+## Phase 6: Polish & Enhancements
+
+### 6.1 Build Home Page
+- [ ] Update [pages/HomePage.tsx](HevyGoalsApp/src/pages/HomePage.tsx)
+- [ ] Add hero section with app description
+- [ ] Add "Get Started" button
+  - Redirects to `/goals` if authenticated
+  - Redirects to `/login` if not authenticated
+- [ ] Add feature highlights section
+- [ ] Make it responsive and visually appealing
+
+### 6.2 Improve Goal Display
+- [ ] Add filter by goal type (dropdown or tabs)
+- [ ] Add sorting options (by date, name, progress)
+- [ ] Separate completed vs in-progress goals
+- [ ] Add goal statistics dashboard:
+  - Total goals count
+  - Completed goals count
+  - Average progress
+  - Goals due soon
+
+### 6.3 Mobile Responsiveness
+- [ ] Test all pages on mobile viewport (< 640px)
+- [ ] Adjust grid to single column on mobile
+- [ ] Make dialogs full-screen on mobile
+- [ ] Ensure touch targets are 44px+ for mobile
+- [ ] Test navigation on mobile
+- [ ] Test forms on mobile (keyboard behavior)
+
+### 6.4 Additional Polish
+- [ ] Add page transitions/animations
+- [ ] Add loading states for all async operations
+- [ ] Add error boundary for React errors
+- [ ] Improve accessibility (a11y):
+  - Keyboard navigation
+  - ARIA labels
+  - Focus management
+- [ ] Add dark mode support (Shadcn has built-in support)
+- [ ] Optimize images and assets
+
+**Final Test Checkpoint:**
+- [ ] Complete user flow works end-to-end
+- [ ] All features work on mobile
+- [ ] No console errors or warnings
+- [ ] Forms are user-friendly and intuitive
+- [ ] App is visually polished and professional
+
+---
+
+## Testing Checklist
+
+### Manual Testing
+- [ ] **Login Flow**: Click login → Google redirect → callback → see goals page
+- [ ] **Create Goal**: Fill form → submit → appears in list
+- [ ] **Edit Goal**: Click edit → modify → save → changes shown
+- [ ] **Delete Goal**: Click delete → confirm → removed from list
+- [ ] **Logout**: Click logout → redirected to home/login
+- [ ] **Protected Routes**: Access `/goals` without login → redirect to login
+- [ ] **Empty State**: Delete all goals → see "No goals yet" message
+- [ ] **Form Validation**: Submit incomplete form → see error messages
+- [ ] **Mobile View**: All features work and look good on mobile
+- [ ] **Error Handling**: Network error → shows error message/toast
+
+### Commands
+```bash
+# Development
+npm run dev              # Start dev server at http://localhost:5173
+
+# Production
+npm run build            # Build for production
+npm run preview          # Preview production build
+
+# Code Quality
+npm run lint             # Run ESLint
+```
+
+### Browser DevTools
+- [ ] Check Network tab for API calls to `http://localhost:7000`
+- [ ] Verify React Query DevTools shows queries and mutations
+- [ ] Check Console for errors or warnings
+- [ ] Test responsiveness with device toolbar
+
+---
+
+## Backend API Reference
+
+**Base URL:** `http://localhost:7000`
+
+### Authentication Endpoints
+- `GET /auth/login` - Initiates Google OAuth (redirects)
+- `GET /auth/google-callback` - OAuth callback (handled by API)
+- `GET /auth/me` - Get current user
+- `POST /auth/logout` - Logout user
+
+### Goals Endpoints
+- `GET /goals` - Get all goals
+- `GET /goals/{id}` - Get specific goal
+- `POST /goals` - Create new goal
+- `PUT /goals/{id}` - Update goal
+- `DELETE /goals/{id}` - Delete goal
+
+### User Settings Endpoints
+- `GET /users/{userId}/settings` - Get user settings
+- `PUT /users/{userId}/settings` - Update settings
+- `PATCH /users/{userId}/settings/ui-preferences` - Update UI preferences only
+
+---
+
+## Resources
+
+### Documentation
+- [React Router](https://reactrouter.com/)
+- [React Hook Form](https://react-hook-form.com/)
+- [Zod](https://zod.dev/)
+- [Shadcn/ui](https://ui.shadcn.com/)
+- [Tailwind CSS](https://tailwindcss.com/)
+- [TanStack Query](https://tanstack.com/query/latest)
+
+### Shadcn Component Reference
+```bash
+# View all available components
+npx shadcn@latest add
+
+# Add specific components
+npx shadcn@latest add button
+npx shadcn@latest add card
+npx shadcn@latest add dialog
+npx shadcn@latest add form
+npx shadcn@latest add input
+```
+
+### Project Structure Reference
+See [HevyGoalsApp/FILE_ORGANIZATION.md](HevyGoalsApp/FILE_ORGANIZATION.md) for:
+- Folder structure guidelines
+- File naming conventions
+- Code organization patterns
+- Decision trees for where to place code
+
+---
+
+## Notes
+
+- **API Service**: Already built and ready to use in [services/api.ts](HevyGoalsApp/src/services/api.ts)
+- **Goal Service**: CRUD operations with React Query hooks in [services/goalService.ts](HevyGoalsApp/src/services/goalService.ts)
+- **Types**: TypeScript definitions in [types/goal.ts](HevyGoalsApp/src/types/goal.ts)
+- **Environment**: Set `VITE_API_URL=http://localhost:7000` in `.env` file
+
+## Progress Tracking
+
+- [ ] Phase 1: Setup Foundation
+- [ ] Phase 2: Authentication
+- [ ] Phase 3: Goals Display
+- [ ] Phase 4: Goals Create
+- [ ] Phase 5: Goals Edit & Delete
+- [ ] Phase 6: Polish & Enhancements
+- [ ] Final Testing
+
+**Started:** _________  
+**Completed:** _________
