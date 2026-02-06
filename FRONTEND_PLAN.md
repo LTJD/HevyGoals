@@ -38,31 +38,31 @@ This plan outlines how to build the React frontend for HevyGoals with Google OAu
 cd HevyGoalsApp
 
 # Routing
-npm install react-router react-router-dom
+pnpm add react-router react-router-dom
 
 # Forms & Validation
-npm install react-hook-form zod @hookform/resolvers
+pnpm add react-hook-form zod @hookform/resolvers
 
 # Tailwind CSS
-npm install -D tailwindcss postcss autoprefixer
+pnpm add -D tailwindcss postcss autoprefixer
 npx tailwindcss init -p
 
 # Shadcn/ui
-npx shadcn@latest init
+pnpm dlx shadcn@latest init
 
 # Utilities
-npm install date-fns
+pnpm add date-fns
 ```
 
 **Tasks:**
-- [ ] Install all dependencies
-- [ ] Answer Shadcn prompts (choose TypeScript, Tailwind, etc.)
+- [x] Install all dependencies
+- [x] Answer Shadcn prompts (choose TypeScript, Tailwind, etc.)
 
 ### 1.2 Configure Tailwind CSS
-- [ ] Create/update `tailwind.config.js` with theme
-- [ ] Update [index.css](HevyGoalsApp/src/styles/index.css) with Tailwind directives
-- [ ] Remove default Vite styles from [App.css](HevyGoalsApp/src/styles/App.css)
-- [ ] Test Tailwind is working
+- [x] Create/update `tailwind.config.js` with theme
+- [x] Update [index.css](HevyGoalsApp/src/styles/index.css) with Tailwind directives
+- [x] Remove default Vite styles from [App.css](HevyGoalsApp/src/styles/App.css)
+- [x] Test Tailwind is working
 
 ### 1.3 Setup Routing Structure
 - [ ] Create [router.tsx](HevyGoalsApp/src/router.tsx) with route definitions
@@ -102,7 +102,7 @@ npm install date-fns
 - [ ] Show loading spinner while checking
 
 ### 2.4 Build Login UI
-- [ ] Install Shadcn/ui `button` component: `npx shadcn@latest add button`
+- [ ] Install Shadcn/ui `button` component: `pnpm dlx shadcn@latest add button`
 - [ ] Update [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx) with Google login button
 - [ ] Add click handler that calls `login()` from auth context
 - [ ] Update [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx) to handle redirect
@@ -116,7 +116,7 @@ npm install date-fns
 6. Frontend verifies user and redirects to `/goals`
 
 ### 2.5 Build Layout Components
-- [ ] Install Shadcn/ui `avatar`: `npx shadcn@latest add avatar`
+- [ ] Install Shadcn/ui `avatar`: `pnpm dlx shadcn@latest add avatar`
 - [ ] Create [components/layout/Header.tsx](HevyGoalsApp/src/components/layout/Header.tsx)
   - Show app logo/name
   - Display user info (if authenticated)
@@ -136,10 +136,10 @@ npm install date-fns
 
 ### 3.1 Install UI Components for Goals
 ```bash
-npx shadcn@latest add card
-npx shadcn@latest add badge
-npx shadcn@latest add progress
-npx shadcn@latest add skeleton
+pnpm dlx shadcn@latest add card
+pnpm dlx shadcn@latest add badge
+pnpm dlx shadcn@latest add progress
+pnpm dlx shadcn@latest add skeleton
 ```
 
 - [ ] Install all Shadcn components listed above
@@ -192,13 +192,13 @@ npx shadcn@latest add skeleton
 
 ### 4.1 Install Form Components
 ```bash
-npx shadcn@latest add form
-npx shadcn@latest add input
-npx shadcn@latest add textarea
-npx shadcn@latest add select
-npx shadcn@latest add calendar
-npx shadcn@latest add popover
-npx shadcn@latest add label
+pnpm dlx shadcn@latest add form
+pnpm dlx shadcn@latest add input
+pnpm dlx shadcn@latest add textarea
+pnpm dlx shadcn@latest add select
+pnpm dlx shadcn@latest add calendar
+pnpm dlx shadcn@latest add popover
+pnpm dlx shadcn@latest add label
 ```
 
 - [ ] Install all Shadcn form components
@@ -227,7 +227,7 @@ npx shadcn@latest add label
 - [ ] Show loading state on submit button
 
 ### 4.4 Create Goal Dialog
-- [ ] Install Shadcn `dialog`: `npx shadcn@latest add dialog`
+- [ ] Install Shadcn `dialog`: `pnpm dlx shadcn@latest add dialog`
 - [ ] Create [features/goals/components/GoalDialog.tsx](HevyGoalsApp/src/features/goals/components/GoalDialog.tsx)
 - [ ] Wrap `GoalForm` in modal
 - [ ] Accept `open`, `onClose`, `goal?` props
@@ -261,7 +261,7 @@ npx shadcn@latest add label
 - [ ] List auto-refreshes after update
 
 ### 5.2 Add Delete Functionality
-- [ ] Install Shadcn `alert-dialog`: `npx shadcn@latest add alert-dialog`
+- [ ] Install Shadcn `alert-dialog`: `pnpm dlx shadcn@latest add alert-dialog`
 - [ ] Create [features/goals/components/DeleteGoalDialog.tsx](HevyGoalsApp/src/features/goals/components/DeleteGoalDialog.tsx)
 - [ ] Show confirmation: "Are you sure you want to delete '{goalName}'?"
 - [ ] Add Cancel and Delete buttons
@@ -271,8 +271,8 @@ npx shadcn@latest add label
 - [ ] List auto-refreshes after deletion
 
 ### 5.3 Error Handling & Toasts
-- [ ] Install Shadcn `toast`: `npx shadcn@latest add toast`
-- [ ] Install `sonner` for better toast UI: `npm install sonner`
+- [ ] Install Shadcn `toast`: `pnpm dlx shadcn@latest add toast`
+- [ ] Install `sonner` for better toast UI: `pnpm add sonner`
 - [ ] Add `Toaster` component to [App.tsx](HevyGoalsApp/src/App.tsx)
 - [ ] Show success toasts for create/update/delete
 - [ ] Show error toasts on API failures
@@ -353,14 +353,14 @@ npx shadcn@latest add label
 ### Commands
 ```bash
 # Development
-npm run dev              # Start dev server at http://localhost:5173
+pnpm dev                 # Start dev server at http://localhost:5173
 
 # Production
-npm run build            # Build for production
-npm run preview          # Preview production build
+pnpm build               # Build for production
+pnpm preview             # Preview production build
 
 # Code Quality
-npm run lint             # Run ESLint
+pnpm lint                # Run ESLint
 ```
 
 ### Browser DevTools
@@ -408,14 +408,14 @@ npm run lint             # Run ESLint
 ### Shadcn Component Reference
 ```bash
 # View all available components
-npx shadcn@latest add
+pnpm dlx shadcn@latest add
 
 # Add specific components
-npx shadcn@latest add button
-npx shadcn@latest add card
-npx shadcn@latest add dialog
-npx shadcn@latest add form
-npx shadcn@latest add input
+pnpm dlx shadcn@latest add button
+pnpm dlx shadcn@latest add card
+pnpm dlx shadcn@latest add dialog
+pnpm dlx shadcn@latest add form
+pnpm dlx shadcn@latest add input
 ```
 
 ### Project Structure Reference
