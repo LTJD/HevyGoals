@@ -26,6 +26,7 @@ Backend code (`HevyGoalsApi/`) may be modified directly when needed.
 - **Auth:** JWT + Google OAuth 2.0
 - **Key packages:** `Microsoft.AspNetCore.Authentication.Google`, `Microsoft.AspNetCore.Authentication.JwtBearer`
 - **Patterns:** Strongly-typed IDs (record types), custom BSON serializers, upsert on OAuth login
+- **MongoDB collection naming:** camelCase (e.g., `users`, `goals`, `userSettings`). This convention is defined in `HevyGoalsDbContext` and must be used consistently in all `GetCollection<T>()` calls throughout `Program.cs`.
 - **Runs on:** `https://localhost:7243`
 
 ### Frontend — React 19 + TypeScript

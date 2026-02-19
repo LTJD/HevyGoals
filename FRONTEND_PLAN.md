@@ -16,18 +16,25 @@ This plan outlines how to build the React frontend for HevyGoals with Google OAu
 
 **What's Already Built:**
 - ✅ API client service ([services/api.ts](HevyGoalsApp/src/services/api.ts))
-- ✅ Goal service with CRUD operations ([services/goalService.ts](HevyGoalsApp/src/services/goalService.ts))
+- ✅ Goal service with query hook ([services/goalService.ts](HevyGoalsApp/src/services/goalService.ts))
 - ✅ TypeScript types ([types/goal.ts](HevyGoalsApp/src/types/goal.ts))
 - ✅ React Query integration
 - ✅ Vite build configuration
+- ✅ Routing system with React Router v7
+- ✅ Authentication flow (Google OAuth + JWT)
+- ✅ Auth context, protected routes, login/logout
+- ✅ Layout components (MainLayout, Header, UserBar)
+- ✅ GoalCard and GoalList components (basic)
+- ✅ Pages: Home (placeholder), Login, Goals, Auth, AuthSuccess, Logout
 
 **What Needs to Be Built:**
-- ❌ All UI components
-- ❌ Routing system
-- ❌ Authentication flow
-- ❌ Pages (Home, Login, Goals)
-- ❌ Forms for creating/editing goals
-- ❌ Layout components
+- ❌ Goal service mutations (create, update, delete)
+- ❌ Forms for creating/editing goals (GoalForm, GoalDialog, Zod schema)
+- ❌ Delete confirmation dialog
+- ❌ Toast notifications
+- ❌ Home page content (currently placeholder)
+- ❌ Goal filtering/sorting
+- ❌ Dark mode toggle
 
 ---
 
@@ -65,12 +72,12 @@ pnpm add date-fns
 - [x] Test Tailwind is working
 
 ### 1.3 Setup Routing Structure
-- [ ] Create [router.tsx](HevyGoalsApp/src/router.tsx) with route definitions
-- [ ] Create [pages/HomePage.tsx](HevyGoalsApp/src/pages/HomePage.tsx)
-- [ ] Create [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx)
-- [ ] Create [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
-- [ ] Create [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx)
-- [ ] Update [App.tsx](HevyGoalsApp/src/App.tsx) to use RouterProvider
+- [x] Create [router.tsx](HevyGoalsApp/src/router.tsx) with route definitions
+- [x] Create [pages/HomePage.tsx](HevyGoalsApp/src/pages/HomePage.tsx)
+- [x] Create [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx)
+- [x] Create [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
+- [x] Create [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx)
+- [x] Update [App.tsx](HevyGoalsApp/src/App.tsx) to use RouterProvider
 
 **Key Routes:**
 - `/` - Home page (landing)
@@ -83,29 +90,29 @@ pnpm add date-fns
 ## Phase 2: Authentication
 
 ### 2.1 Create Auth Service Layer
-- [ ] Create [services/authService.ts](HevyGoalsApp/src/services/authService.ts)
-- [ ] Implement `initiateLogin()` → redirects to API `/auth/login`
-- [ ] Implement `logout()` → calls API `/auth/logout`
-- [ ] Implement `getCurrentUser()` → fetches from `/auth/me`
-- [ ] Implement `handleAuthCallback()` → processes OAuth redirect
+- [x] Create [services/authService.ts](HevyGoalsApp/src/services/authService.ts)
+- [x] Implement `initiateLogin()` → redirects to API `/auth/login`
+- [x] Implement `logout()` → calls API `/auth/logout`
+- [x] Implement `getCurrentUser()` → fetches from `/auth/me`
+- [x] Implement `handleAuthCallback()` → processes OAuth redirect
 
 ### 2.2 Build Auth Context
-- [ ] Create [contexts/AuthContext.tsx](HevyGoalsApp/src/contexts/AuthContext.tsx)
-- [ ] Provide: `user`, `isAuthenticated`, `isLoading`, `login()`, `logout()`
-- [ ] Use React Query to fetch/cache current user
-- [ ] Add `AuthProvider` wrapper in [App.tsx](HevyGoalsApp/src/App.tsx)
+- [x] Create [contexts/AuthContext.tsx](HevyGoalsApp/src/contexts/AuthContext.tsx)
+- [x] Provide: `user`, `isAuthenticated`, `isLoading`, `login()`, `logout()`
+- [x] Use React Query to fetch/cache current user
+- [x] Add `AuthProvider` wrapper in [App.tsx](HevyGoalsApp/src/App.tsx)
 
 ### 2.3 Create Protected Route Component
-- [ ] Create [components/common/ProtectedRoute.tsx](HevyGoalsApp/src/components/common/ProtectedRoute.tsx)
-- [ ] Check auth status from context
-- [ ] Redirect to `/login` if not authenticated
-- [ ] Show loading spinner while checking
+- [x] Create [components/common/ProtectedRoute.tsx](HevyGoalsApp/src/components/common/ProtectedRoute.tsx)
+- [x] Check auth status from context
+- [x] Redirect to `/login` if not authenticated
+- [x] Show loading spinner while checking
 
 ### 2.4 Build Login UI
-- [ ] Install Shadcn/ui `button` component: `pnpm dlx shadcn@latest add button`
-- [ ] Update [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx) with Google login button
-- [ ] Add click handler that calls `login()` from auth context
-- [ ] Update [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx) to handle redirect
+- [x] Install Shadcn/ui `button` component: `pnpm dlx shadcn@latest add button`
+- [x] Update [pages/LoginPage.tsx](HevyGoalsApp/src/pages/LoginPage.tsx) with Google login button
+- [x] Add click handler that calls `login()` from auth context
+- [x] Update [pages/AuthCallback.tsx](HevyGoalsApp/src/pages/AuthCallback.tsx) to handle redirect
 
 **Login Flow:**
 1. User clicks "Login with Google"
@@ -116,19 +123,19 @@ pnpm add date-fns
 6. Frontend verifies user and redirects to `/goals`
 
 ### 2.5 Build Layout Components
-- [ ] Install Shadcn/ui `avatar`: `pnpm dlx shadcn@latest add avatar`
-- [ ] Create [components/layout/Header.tsx](HevyGoalsApp/src/components/layout/Header.tsx)
+- [x] Install Shadcn/ui `avatar`: `pnpm dlx shadcn@latest add avatar`
+- [x] Create [components/layout/Header.tsx](HevyGoalsApp/src/components/layout/Header.tsx)
   - Show app logo/name
   - Display user info (if authenticated)
   - Logout button
-- [ ] Create [components/layout/Layout.tsx](HevyGoalsApp/src/components/layout/Layout.tsx)
+- [x] Create [components/layout/Layout.tsx](HevyGoalsApp/src/components/layout/Layout.tsx)
   - Wraps Header + main content
   - Used in authenticated pages
 
 **Test Checkpoint:**
-- [ ] Can login with Google and see authenticated state
-- [ ] Can logout and return to login page
-- [ ] Protected routes redirect to login when not authenticated
+- [x] Can login with Google and see authenticated state
+- [x] Can logout and return to login page
+- [x] Protected routes redirect to login when not authenticated
 
 ---
 
@@ -142,15 +149,15 @@ pnpm dlx shadcn@latest add progress
 pnpm dlx shadcn@latest add skeleton
 ```
 
-- [ ] Install all Shadcn components listed above
+- [x] Install all Shadcn components listed above
 
 ### 3.2 Build Goal Card Component
-- [ ] Create [features/goals/components/GoalCard.tsx](HevyGoalsApp/src/features/goals/components/GoalCard.tsx)
-- [ ] Display goal name and description
-- [ ] Show goal type as a badge
-- [ ] Show progress bar (currentValue / targetValue)
-- [ ] Format and display target date (use date-fns)
-- [ ] Add Edit and Delete buttons (handlers as props)
+- [x] Create [features/goals/components/GoalCard.tsx](HevyGoalsApp/src/features/goals/components/GoalCard.tsx)
+- [x] Display goal name and description
+- [x] Show goal type as a badge
+- [x] Show progress bar (currentValue / targetValue)
+- [x] Format and display target date (use date-fns)
+- [x] Add Edit and Delete buttons (handlers as props)
 
 **Goal Card Layout:**
 ```
@@ -166,25 +173,25 @@ pnpm dlx shadcn@latest add skeleton
 ```
 
 ### 3.3 Build Goal List Component
-- [ ] Create [features/goals/components/GoalList.tsx](HevyGoalsApp/src/features/goals/components/GoalList.tsx)
-- [ ] Use `useGoals()` hook from [goalService.ts](HevyGoalsApp/src/services/goalService.ts)
-- [ ] Map goals to `GoalCard` components
-- [ ] Show loading skeletons while fetching
-- [ ] Show empty state when no goals exist
-- [ ] Use responsive grid layout (3 cols desktop, 2 tablet, 1 mobile)
+- [x] Create [features/goals/components/GoalList.tsx](HevyGoalsApp/src/features/goals/components/GoalList.tsx)
+- [x] Use `useGoals()` hook from [goalService.ts](HevyGoalsApp/src/services/goalService.ts)
+- [x] Map goals to `GoalCard` components
+- [x] Show loading skeletons while fetching
+- [x] Show empty state when no goals exist
+- [x] Use responsive grid layout (3 cols desktop, 2 tablet, 1 mobile)
 
 ### 3.4 Update Goals Page
-- [ ] Update [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
-- [ ] Wrap in `Layout` component
-- [ ] Add page header with title
-- [ ] Add "Create Goal" button
-- [ ] Render `GoalList` component
-- [ ] Make route protected with `ProtectedRoute`
+- [x] Update [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
+- [x] Wrap in `Layout` component
+- [x] Add page header with title
+- [x] Add "Create Goal" button
+- [x] Render `GoalList` component
+- [x] Make route protected with `ProtectedRoute`
 
 **Test Checkpoint:**
-- [ ] Can see list of goals after login
-- [ ] Loading state shows skeleton cards
-- [ ] Empty state shows "No goals yet" message
+- [x] Can see list of goals after login
+- [x] Loading state shows skeleton cards
+- [x] Empty state shows "No goals yet" message
 
 ---
 
@@ -436,13 +443,10 @@ See [HevyGoalsApp/FILE_ORGANIZATION.md](HevyGoalsApp/FILE_ORGANIZATION.md) for:
 
 ## Progress Tracking
 
-- [ ] Phase 1: Setup Foundation
-- [ ] Phase 2: Authentication
-- [ ] Phase 3: Goals Display
-- [ ] Phase 4: Goals Create
-- [ ] Phase 5: Goals Edit & Delete
-- [ ] Phase 6: Polish & Enhancements
+- [x] Phase 1: Setup Foundation
+- [x] Phase 2: Authentication
+- [x] Phase 3: Goals Display
+- [ ] Phase 4: Goals Create (not started — missing form components, schema, GoalForm, GoalDialog, mutations)
+- [ ] Phase 5: Goals Edit & Delete (not started)
+- [ ] Phase 6: Polish & Enhancements (not started)
 - [ ] Final Testing
-
-**Started:** _________  
-**Completed:** _________

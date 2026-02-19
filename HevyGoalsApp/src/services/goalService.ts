@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, } from '@tanstack/react-query';
 import { apiClient } from './api';
 import type { Goal } from '../types/goal';
 
@@ -9,25 +9,13 @@ export const goalKeys = {
 };
 
 //API functions
-export const goalService = {
-  // Get all goals
- getGoals: () => apiClient<Goal[]>('/goals'),
- getGoal: (id: string) => apiClient<Goal>(`/goals/${id}`),
- createGoal: (goal: Omit<Goal, 'id'>) => apiClient<Goal>('/goals', {
-    method: 'POST',
-    body: JSON.stringify(goal),
-  }),
-  updateGoal: (id: string, goal: Goal) => apiClient<void>(`/goals/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(goal),
-  }),
-  deleteGoal: (id: string) => apiClient<void>(`/goals/${id}`, {
-    method: 'DELETE',
-  }),
-};
+export async function getGoals(): Promise<Goal[]> {
+  return apiClient<Goal[]>(`/goals`);
+}
+
 // React Query hooks
 export const useGoals = () => {
   return useQuery({
     queryKey: goalKeys.all, 
-    queryFn: goalService.getGoals});
+    queryFn: getGoals});
 };

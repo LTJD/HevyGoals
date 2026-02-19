@@ -1,11 +1,12 @@
+import { RouterProvider } from "react-router-dom" 
+import { Router } from "./router"
+import { UserProvider } from "./contexts/userContext"
 
 function App() {
-  
-
   return (
-    <div className="bg-blue-500 text-white p-4">
-      Tailwind is working! This should have a blue background.
-    </div>
+    <UserProvider>
+     <RouterProvider router={Router} />
+    </UserProvider>
   )
 }
 

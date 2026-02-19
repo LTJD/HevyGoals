@@ -1,6 +1,15 @@
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5280';
 
+export const API_ENDPOINTS = {
+    AUTH: {
+        LOGIN: '/auth/login',
+        LOGOUT: '/auth/logout',
+    },
+    USER: {
+        CURRENT: '/auth/me',
+    },
+};
 export interface ApiError{
     message: string;
     status?: number;
@@ -15,13 +24,13 @@ function createApiError(message: string, status?: number): ApiError & Error {
 
 export async function apiClient<T>(endpoint: string, options?: RequestInit): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
+    const token = localStorage.getItem('token');
     const config: RequestInit = {
         ...options,
         headers: {
             'Content-Type': 'application/json',
             ...options?.headers,
-            // Add auth token here later
-      // ...(token && { Authorization: `Bearer ${token}` }),
+       ...(token && { Authorization: `Bearer ${token}` }),
         },
     };
     try {

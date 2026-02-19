@@ -15,6 +15,8 @@ public class User
     public string ProviderUserId { get; set; } = string.Empty; // The ID from the OAuth provider
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAt { get; set; }
+    public List<Goal> Goals { get; set; } = new();
+
 }
 
 [BsonSerializer(typeof(UserIdSerializer))]

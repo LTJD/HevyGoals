@@ -1,4 +1,4 @@
-@HevyGoalsApi_HostAddress = http://localhost:5280
+@HevyGoalsApi_HostAddress = https://localhost:5280
 
 GET {{HevyGoalsApi_HostAddress}}/weatherforecast/
 Accept: application/json

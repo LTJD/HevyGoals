@@ -3,8 +3,13 @@ using HevyGoalsApi.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,42 +17,119 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+// Add DataProtection for cookie encryption
+builder.Services.AddDataProtection();
+
+// JWT Configuration
+var jwtSecret = builder.Configuration["Jwt:Secret"] ?? throw new InvalidOperationException("JWT Secret not configured");
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "HevyGoalsApi";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "HevyGoalsApp";
+var key = Encoding.ASCII.GetBytes(jwtSecret);
+
 // Add CORS
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+        policy.WithOrigins(
+                "http://localhost:5173", 
+                "https://localhost:5173",
+                "http://localhost:3000",
+                "https://localhost:3000")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
     });
 });
 
-// Add Authentication
+// Add Authentication - JWT + Google OAuth
 builder.Services.AddAuthentication(options =>
 {
-    options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = GoogleDefaults.AuthenticationScheme;
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
 })
-.AddCookie(options =>
+.AddJwtBearer(options =>
 {
-    options.LoginPath = "/auth/login";
-    options.LogoutPath = "/auth/logout";
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(key),
+        ValidateIssuer = true,
+        ValidIssuer = jwtIssuer,
+        ValidateAudience = true,
+        ValidAudience = jwtAudience,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.Zero
+    };
+})
+.AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+{
+    options.Cookie.SameSite = SameSiteMode.None;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.HttpOnly = true;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
 })
 .AddGoogle(options =>
 {
     options.ClientId = builder.Configuration["Authentication:Google:ClientId"] ?? "";
     options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"] ?? "";
     options.CallbackPath = "/auth/google-callback";
+    options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
     options.SaveTokens = true;
+    
+    // Simplified cookie settings - match the main cookie scheme
+    options.CorrelationCookie.SameSite = SameSiteMode.None;
+    options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.CorrelationCookie.HttpOnly = true;
+    options.CorrelationCookie.IsEssential = true;
+    
+    // Disable PKCE temporarily to debug
+    options.UsePkce = false;
+    
+    options.Scope.Add("profile");
+    options.Scope.Add("email");
+    
+    options.Events.OnCreatingTicket = context =>
+    {
+        Console.WriteLine("=== OAuth ticket created successfully ===");
+        var email = context.Principal?.FindFirst(c => c.Type == ClaimTypes.Email)?.Value;
+        Console.WriteLine($"User email: {email}");
+        return Task.CompletedTask;
+    };
+    
+    options.Events.OnRemoteFailure = context =>
+    {
+        Console.WriteLine($"=== OAuth remote failure: {context.Failure?.Message} ===");
+        Console.WriteLine($"Failure type: {context.Failure?.GetType().Name}");
+        
+        // Handle the response and redirect to frontend with error
+        context.HandleResponse();
+        context.Response.Redirect("https://localhost:5173/login?error=oauth_failed");
+        return Task.CompletedTask;
+    };
 });
 
 builder.Services.AddAuthorization();
 
+// Configure HTTPS redirection options
+builder.Services.AddHttpsRedirection(options =>
+{
+    options.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
+    options.HttpsPort = 7243; // HTTPS port from launchSettings.json
+});
+
 // Configure MongoDB
 var mongoConnectionString = builder.Configuration.GetSection("MongoDB:ConnectionString").Value;
 var mongoDatabaseName = builder.Configuration.GetSection("MongoDB:DatabaseName").Value;
+
+// Register MongoDB client and database for direct access
+builder.Services.AddSingleton<IMongoClient>(sp => new MongoClient(mongoConnectionString));
+builder.Services.AddScoped(sp =>
+{
+    var client = sp.GetRequiredService<IMongoClient>();
+    return client.GetDatabase(mongoDatabaseName);
+});
 
 builder.Services.AddDbContext<HevyGoalsDbContext>(options =>
     options.UseMongoDB(new MongoClient(mongoConnectionString), mongoDatabaseName!));
@@ -65,12 +147,44 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Goals endpoints
-app.MapGet("/goals", async (HevyGoalsDbContext dbContext) => 
+// Helper function to generate JWT
+string GenerateJwtToken(User user)
 {
-    var goals = await dbContext.Goals.ToListAsync();
+    var tokenHandler = new JwtSecurityTokenHandler();
+    var tokenDescriptor = new SecurityTokenDescriptor
+    {
+        Subject = new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.Value),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Name, user.Name ?? user.Email),
+            new Claim("picture", user.ProfilePictureUrl ?? "")
+        }),
+        Expires = DateTime.UtcNow.AddDays(7),
+        Issuer = jwtIssuer,
+        Audience = jwtAudience,
+        SigningCredentials = new SigningCredentials(
+            new SymmetricSecurityKey(key),
+            SecurityAlgorithms.HmacSha256Signature)
+    };
+    var token = tokenHandler.CreateToken(tokenDescriptor);
+    return tokenHandler.WriteToken(token);
+}
+
+// Goals endpoints
+app.MapGet("/goals", async (HevyGoalsDbContext dbContext, IMongoDatabase mongoDb, HttpContext context) => 
+{
+    var userCollection = mongoDb.GetCollection<User>("users");
+    var filter = Builders<User>.Filter.Eq(u => u.Id, new UserId(context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? ""));
+    
+    var user = await userCollection.Find(filter).SingleOrDefaultAsync();
+    if (user == null)
+        return Results.Unauthorized();
+    
+    var goals = user.Goals;
     return Results.Ok(goals);
 })
+.RequireAuthorization()
 .WithName("GetGoals");
 
 app.MapGet("/goals/{id}", async (string id, HevyGoalsDbContext dbContext) =>
@@ -79,6 +193,7 @@ app.MapGet("/goals/{id}", async (string id, HevyGoalsDbContext dbContext) =>
     var goal = await dbContext.Goals.FindAsync(goalId);
     return goal is not null ? Results.Ok(goal) : Results.NotFound();
 })
+.RequireAuthorization()
 .WithName("GetGoalById");
 
 app.MapPost("/goals", async (Goal goal, HevyGoalsDbContext dbContext) =>
@@ -87,6 +202,7 @@ app.MapPost("/goals", async (Goal goal, HevyGoalsDbContext dbContext) =>
     await dbContext.SaveChangesAsync();
     return Results.Created($"/goals/{goal.Id}", goal);
 })
+.RequireAuthorization()
 .WithName("AddGoal");
 
 app.MapPut("/goals/{id}", async (string id, Goal goal, HevyGoalsDbContext dbContext) =>
@@ -101,6 +217,7 @@ app.MapPut("/goals/{id}", async (string id, Goal goal, HevyGoalsDbContext dbCont
     await dbContext.SaveChangesAsync();
     return Results.NoContent();
 })
+.RequireAuthorization()
 .WithName("UpdateGoal");
 
 app.MapDelete("/goals/{id}", async (string id, HevyGoalsDbContext dbContext) =>
@@ -114,44 +231,68 @@ app.MapDelete("/goals/{id}", async (string id, HevyGoalsDbContext dbContext) =>
     await dbContext.SaveChangesAsync();
     return Results.NoContent();
 })
+.RequireAuthorization()
 .WithName("DeleteGoal");
 
 // Authentication endpoints
-app.MapGet("/auth/login", () =>
+app.MapGet("/auth/login", (HttpContext context) =>
 {
-    return Results.Challenge(
-        properties: new Microsoft.AspNetCore.Authentication.AuthenticationProperties
-        {
-            RedirectUri = "/auth/success"
-        },
-        authenticationSchemes: new[] { GoogleDefaults.AuthenticationScheme }
-    );
+    var properties = new AuthenticationProperties
+    {
+        RedirectUri = "/auth/complete", // Redirect to our handler AFTER Google completes auth
+    };
+    
+    Console.WriteLine($"=== Starting OAuth Login ===");
+    Console.WriteLine($"Redirect will go to: /auth/complete");
+    
+    return Results.Challenge(properties, authenticationSchemes: new[] { GoogleDefaults.AuthenticationScheme });
 })
 .WithName("Login");
 
-app.MapGet("/auth/google-callback", async (HttpContext context, HevyGoalsDbContext dbContext) =>
+// This endpoint is called AFTER Google OAuth middleware completes authentication
+app.MapGet("/auth/complete", async (HttpContext context, IMongoDatabase mongoDb, HevyGoalsDbContext dbContext) =>
 {
+    Console.WriteLine("=== Auth Complete - Processing user ===");
+    
+    // The user is already authenticated by Google middleware
     var result = await context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     
-    if (!result.Succeeded)
-        return Results.Redirect("/auth/login");
+    if (!result.Succeeded || result.Principal == null)
+    {
+        Console.WriteLine($"Auth not successful in /auth/complete");
+        return Results.Redirect("https://localhost:5173/login?error=auth_failed");
+    }
     
-    var claims = result.Principal?.Claims;
-    var email = claims?.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Email)?.Value;
-    var name = claims?.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Name)?.Value;
-    var nameIdentifier = claims?.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-    var picture = claims?.FirstOrDefault(c => c.Type == "picture")?.Value;
+    var claims = result.Principal.Claims;
+    var email = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
+    var name = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
+    var nameIdentifier = claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
+    var picture = claims.FirstOrDefault(c => c.Type == "picture")?.Value;
+
+    foreach (var claim in claims)
+    {
+        Console.WriteLine($"Claim: {claim.Type} = {claim.Value}");
+    }
+    
+    Console.WriteLine($"Google claims - Email: {email}, Name: {name}, ID: {nameIdentifier}, Picture: {picture}");
     
     if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(nameIdentifier))
-        return Results.BadRequest(new { message = "Unable to retrieve user information from provider" });
+    {
+        return Results.Redirect("https://localhost:5173/login?error=missing_data");
+    }
     
-    // Check if user exists
-    var user = await dbContext.Users
-        .FirstOrDefaultAsync(u => u.Email == email && u.AuthProvider == "Google");
+    // Use MongoDB.Driver for efficient querying
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var filter = Builders<User>.Filter.And(
+        Builders<User>.Filter.Eq(u => u.ProviderUserId, nameIdentifier),
+        Builders<User>.Filter.Eq(u => u.AuthProvider, "Google")
+    );
+    var user = await usersCollection.Find(filter).FirstOrDefaultAsync();
     
     if (user is null)
     {
-        // Create new user
+        Console.WriteLine("Creating new user...");
+        
         user = new User
         {
             Name = name ?? email,
@@ -159,60 +300,77 @@ app.MapGet("/auth/google-callback", async (HttpContext context, HevyGoalsDbConte
             AuthProvider = "Google",
             ProviderUserId = nameIdentifier,
             ProfilePictureUrl = picture,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            LastLoginAt = DateTime.UtcNow
         };
         
-        dbContext.Users.Add(user);
+        await usersCollection.InsertOneAsync(user);
+        Console.WriteLine($"User created with ID: {user.Id}");
         
-        // Create default settings
+        // Create default user settings
+        var settingsCollection = mongoDb.GetCollection<UserSettings>("userSettings");
         var settings = new UserSettings
         {
             UserId = user.Id,
             UIPreferences = new UIPreferences()
         };
+        await settingsCollection.InsertOneAsync(settings);
+        Console.WriteLine("User settings created");
+    }
+    else
+    {
+        Console.WriteLine($"Found existing user: {user.Id}");
         
-        dbContext.UserSettings.Add(settings);
+        // Update last login time
+        user.LastLoginAt = DateTime.UtcNow;
+        var updateFilter = Builders<User>.Filter.Eq(u => u.Id, user.Id);
+        var update = Builders<User>.Update.Set(u => u.LastLoginAt, DateTime.UtcNow);
+        await usersCollection.UpdateOneAsync(updateFilter, update);
+        Console.WriteLine("User last login updated");
     }
     
-    user.LastLoginAt = DateTime.UtcNow;
-    await dbContext.SaveChangesAsync();
+    // Generate JWT token
+    var jwtToken = GenerateJwtToken(user);
     
-    return Results.Redirect($"/auth/success?userId={user.Id}");
-})
-.WithName("GoogleCallback");
-
-app.MapGet("/auth/success", () =>
-{
-    return Results.Ok(new { message = "Authentication successful" });
-})
-.WithName("AuthSuccess");
-
-app.MapPost("/auth/logout", async (HttpContext context) =>
-{
+    // Sign out of temporary cookie
     await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    
+    // Redirect to frontend with JWT token
+    return Results.Redirect($"https://localhost:5173/auth-success?token={jwtToken}");
+})
+.WithName("AuthComplete");
+
+app.MapPost("/auth/logout", () =>
+{
+    // With JWT, logout is handled client-side by removing the token
     return Results.Ok(new { message = "Logged out successfully" });
 })
 .WithName("Logout");
 
-app.MapGet("/auth/me", async (HttpContext context, HevyGoalsDbContext dbContext) =>
+app.MapGet("/auth/me", async (HttpContext context, IMongoDatabase mongoDb) =>
 {
-    var result = await context.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
     
-    if (!result.Succeeded)
+    if (string.IsNullOrEmpty(userId))
         return Results.Unauthorized();
     
-    var email = result.Principal?.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Email)?.Value;
-    
-    if (string.IsNullOrEmpty(email))
-        return Results.Unauthorized();
-    
-    var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == email);
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var userIdObj = new UserId(userId);
+    var filter = Builders<User>.Filter.Eq(u => u.Id, userIdObj);
+    var user = await usersCollection.Find(filter).FirstOrDefaultAsync();
     
     if (user is null)
         return Results.NotFound();
     
-    return Results.Ok(new { user.Id, user.Name, user.Email, user.ProfilePictureUrl, user.LastLoginAt });
+    return Results.Ok(new 
+    { 
+        id = user.Id.Value,
+        username = user.Name,
+        email = user.Email,
+        profilePictureUrl = user.ProfilePictureUrl
+    });
 })
+.RequireAuthorization()
 .WithName("GetCurrentUser");
 
 app.MapGet("/users/{id}", async (string id, HevyGoalsDbContext dbContext) =>
@@ -228,8 +386,12 @@ app.MapGet("/users/{id}", async (string id, HevyGoalsDbContext dbContext) =>
 .WithName("GetUser");
 
 // User Settings endpoints
-app.MapGet("/users/{userId}/settings", async (string userId, HevyGoalsDbContext dbContext) =>
+app.MapGet("/users/{userId}/settings", async (string userId, HevyGoalsDbContext dbContext, HttpContext context) =>
 {
+    var currentUserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (currentUserId != userId)
+        return Results.Forbid();
+    
     var userIdObj = new UserId(userId);
     var settings = await dbContext.UserSettings
         .FirstOrDefaultAsync(s => s.UserId == userIdObj);
@@ -239,10 +401,15 @@ app.MapGet("/users/{userId}/settings", async (string userId, HevyGoalsDbContext 
     
     return Results.Ok(settings);
 })
+.RequireAuthorization()
 .WithName("GetUserSettings");
 
-app.MapPut("/users/{userId}/settings", async (string userId, UserSettings updatedSettings, HevyGoalsDbContext dbContext) =>
+app.MapPut("/users/{userId}/settings", async (string userId, UserSettings updatedSettings, HevyGoalsDbContext dbContext, HttpContext context) =>
 {
+    var currentUserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (currentUserId != userId)
+        return Results.Forbid();
+    
     var userIdObj = new UserId(userId);
     var settings = await dbContext.UserSettings
         .FirstOrDefaultAsync(s => s.UserId == userIdObj);
@@ -256,10 +423,15 @@ app.MapPut("/users/{userId}/settings", async (string userId, UserSettings update
     await dbContext.SaveChangesAsync();
     return Results.Ok(settings);
 })
+.RequireAuthorization()
 .WithName("UpdateUserSettings");
 
-app.MapPatch("/users/{userId}/settings/ui-preferences", async (string userId, UIPreferences preferences, HevyGoalsDbContext dbContext) =>
+app.MapPatch("/users/{userId}/settings/ui-preferences", async (string userId, UIPreferences preferences, HevyGoalsDbContext dbContext, HttpContext context) =>
 {
+    var currentUserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (currentUserId != userId)
+        return Results.Forbid();
+    
     var userIdObj = new UserId(userId);
     var settings = await dbContext.UserSettings
         .FirstOrDefaultAsync(s => s.UserId == userIdObj);
@@ -272,6 +444,7 @@ app.MapPatch("/users/{userId}/settings/ui-preferences", async (string userId, UI
     
     return Results.Ok(settings);
 })
+.RequireAuthorization()
 .WithName("UpdateUIPreferences");
 
 await app.RunAsync();
