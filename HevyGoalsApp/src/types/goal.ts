@@ -2,8 +2,8 @@
   NrOfWorkouts: 0,
   MinutesTrained: 1,
   MaxWeightLifted: 2,
-  Flexibility: 3,
-  GeneralFitness: 4
+  MaxRepetitions: 3,
+  OneRepMax: 4
 } as const;
 
 type GoalType = typeof GoalType[keyof typeof GoalType];

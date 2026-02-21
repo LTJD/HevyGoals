@@ -28,16 +28,25 @@ public class Goal
         IsCompleted = false;
         return this;
     }
-    
+
 }
+
+public record CreateGoalRequest(
+    string Name,
+    string Description,
+    DateTime TargetDate,
+    GoalType Type,
+    int TargetValue,
+    DateTime? StartDate = null
+);
 
 public enum GoalType
 {
     NrOfWorkouts,
     MinutesTrained,
     MaxWeightLifted,
-    Flexibility,
-    GeneralFitness
+    MaxRepetitions,
+    OneRepMax,
 }
 
 [BsonSerializer(typeof(GoalIdSerializer))]

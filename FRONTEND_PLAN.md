@@ -208,49 +208,51 @@ pnpm dlx shadcn@latest add popover
 pnpm dlx shadcn@latest add label
 ```
 
-- [ ] Install all Shadcn form components
+- [x] Install all Shadcn form components
 
 ### 4.2 Create Form Schema
-- [ ] Create [features/goals/schemas/goalSchema.ts](HevyGoalsApp/src/features/goals/schemas/goalSchema.ts)
-- [ ] Define Zod schema with validation rules:
-  - Name: required, min 3 chars, max 100 chars
+- [x] Create [features/goals/schemas/goalSchema.ts](HevyGoalsApp/src/features/goals/schemas/goalSchema.ts)
+- [x] Define Zod schema with validation rules:
+  - Name: required, min 2 chars
   - Description: required, max 500 chars
   - TargetDate: required, date in future
+  - StartDate: optional, must be before target date (cross-field validation via .refine())
   - Type: required, one of enum values
   - TargetValue: required, positive number
 
 ### 4.3 Build Goal Form Component
-- [ ] Create [features/goals/components/GoalForm.tsx](HevyGoalsApp/src/features/goals/components/GoalForm.tsx)
-- [ ] Use React Hook Form with Zod resolver
-- [ ] Add form fields:
+- [x] Create [features/goals/components/GoalForm.tsx](HevyGoalsApp/src/features/goals/components/GoalForm.tsx)
+- [x] Use React Hook Form with Zod resolver
+- [x] Add form fields:
   - Name (text input)
   - Description (textarea)
   - Target Date (date picker with calendar)
+  - Start Date (optional date picker with clear button)
   - Type (select dropdown with GoalType options)
   - Target Value (number input)
-- [ ] Add form validation with error messages
-- [ ] Handle submit: create new goal or update existing
+- [x] Add form validation with error messages
+- [x] Handle submit: create new goal via mutation
 - [ ] Accept optional `goal` prop for edit mode
 - [ ] Show loading state on submit button
 
 ### 4.4 Create Goal Dialog
-- [ ] Install Shadcn `dialog`: `pnpm dlx shadcn@latest add dialog`
-- [ ] Create [features/goals/components/GoalDialog.tsx](HevyGoalsApp/src/features/goals/components/GoalDialog.tsx)
-- [ ] Wrap `GoalForm` in modal
-- [ ] Accept `open`, `onClose`, `goal?` props
+- [x] Install Shadcn `dialog`: `pnpm dlx shadcn@latest add dialog`
+- [x] Create [features/goals/components/GoalDialog.tsx](HevyGoalsApp/src/features/goals/components/GoalDialog.tsx)
+- [x] Wrap `GoalForm` in modal
+- [x] Accept `open`, `onClose` props
 - [ ] Title: "Create Goal" or "Edit Goal" based on mode
-- [ ] Close dialog on successful submission
+- [x] Close dialog on successful submission
 
 ### 4.5 Wire Up Create Flow
-- [ ] Update [pages/GoalsPage.tsx](HevyGoalsApp/src/pages/GoalsPage.tsx)
-- [ ] Add state for dialog open/close and selected goal
-- [ ] "Create Goal" button opens dialog with no goal
-- [ ] Use `createGoal` mutation from goalService
+- [x] Update [pages/Goals.tsx](HevyGoalsApp/src/pages/Goals.tsx)
+- [x] Add state for dialog open/close
+- [x] "Create Goal" button opens dialog
+- [x] Use `createGoal` mutation from goalService
 - [ ] Show success toast on creation
-- [ ] List auto-refreshes via React Query
+- [x] List auto-refreshes via React Query
 
 **Test Checkpoint:**
-- [ ] Click "Create Goal" opens modal with empty form
+- [x] Click "Create Goal" opens modal with empty form
 - [ ] Fill form with valid data and submit → new goal appears
 - [ ] Form validation shows errors for invalid input
 - [ ] Can't submit with missing required fields
@@ -446,7 +448,7 @@ See [HevyGoalsApp/FILE_ORGANIZATION.md](HevyGoalsApp/FILE_ORGANIZATION.md) for:
 - [x] Phase 1: Setup Foundation
 - [x] Phase 2: Authentication
 - [x] Phase 3: Goals Display
-- [ ] Phase 4: Goals Create (not started — missing form components, schema, GoalForm, GoalDialog, mutations)
+- [ ] Phase 4: Goals Create (in progress — form, schema, dialog, and mutation done; remaining: edit mode, loading state, toast, testing)
 - [ ] Phase 5: Goals Edit & Delete (not started)
 - [ ] Phase 6: Polish & Enhancements (not started)
 - [ ] Final Testing

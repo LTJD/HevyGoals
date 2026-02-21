@@ -1,10 +1,8 @@
-using HevyGoalsApi.Data;
 using HevyGoalsApi.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
 using System.IdentityModel.Tokens.Jwt;
@@ -131,9 +129,6 @@ builder.Services.AddScoped(sp =>
     return client.GetDatabase(mongoDatabaseName);
 });
 
-builder.Services.AddDbContext<HevyGoalsDbContext>(options =>
-    options.UseMongoDB(new MongoClient(mongoConnectionString), mongoDatabaseName!));
-
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -172,7 +167,7 @@ string GenerateJwtToken(User user)
 }
 
 // Goals endpoints
-app.MapGet("/goals", async (HevyGoalsDbContext dbContext, IMongoDatabase mongoDb, HttpContext context) => 
+app.MapGet("/goals", async (IMongoDatabase mongoDb, HttpContext context) => 
 {
     var userCollection = mongoDb.GetCollection<User>("users");
     var filter = Builders<User>.Filter.Eq(u => u.Id, new UserId(context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? ""));
@@ -187,49 +182,86 @@ app.MapGet("/goals", async (HevyGoalsDbContext dbContext, IMongoDatabase mongoDb
 .RequireAuthorization()
 .WithName("GetGoals");
 
-app.MapGet("/goals/{id}", async (string id, HevyGoalsDbContext dbContext) =>
+app.MapGet("/goals/{id}", async (string id, IMongoDatabase mongoDb, HttpContext context) =>
 {
-    var goalId = new GoalId(id);
-    var goal = await dbContext.Goals.FindAsync(goalId);
+    var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
+
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var user = await usersCollection.Find(Builders<User>.Filter.Eq(u => u.Id, new UserId(userId))).FirstOrDefaultAsync();
+    if (user is null) return Results.Unauthorized();
+
+    var goal = user.Goals.FirstOrDefault(g => g.Id.Value == id);
     return goal is not null ? Results.Ok(goal) : Results.NotFound();
 })
 .RequireAuthorization()
 .WithName("GetGoalById");
 
-app.MapPost("/goals", async (Goal goal, HevyGoalsDbContext dbContext) =>
+app.MapPost("/goals", async (CreateGoalRequest request, IMongoDatabase mongoDb, HttpContext context) =>
 {
-    dbContext.Goals.Add(goal);
-    await dbContext.SaveChangesAsync();
-    return Results.Created($"/goals/{goal.Id}", goal);
+    var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
+
+    var goal = new Goal().Create(
+        request.Name,
+        request.Description,
+        request.TargetDate,
+        request.Type,
+        request.TargetValue
+    );
+    if (request.StartDate.HasValue)
+        goal.StartDate = request.StartDate.Value;
+
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var filter = Builders<User>.Filter.Eq(u => u.Id, new UserId(userId));
+    var update = Builders<User>.Update.Push(u => u.Goals, goal);
+    var result = await usersCollection.UpdateOneAsync(filter, update);
+
+    return result.ModifiedCount > 0
+        ? Results.Created($"/goals/{goal.Id}", goal)
+        : Results.NotFound();
 })
 .RequireAuthorization()
 .WithName("AddGoal");
 
-app.MapPut("/goals/{id}", async (string id, Goal goal, HevyGoalsDbContext dbContext) =>
+app.MapPut("/goals/{id}", async (string id, CreateGoalRequest request, IMongoDatabase mongoDb, HttpContext context) =>
 {
+    var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
+
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var userIdObj = new UserId(userId);
     var goalId = new GoalId(id);
-    var existingGoal = await dbContext.Goals.FindAsync(goalId);
-    if (existingGoal is null)
-        return Results.NotFound();
-    
-    goal.Id = goalId;
-    dbContext.Goals.Update(goal);
-    await dbContext.SaveChangesAsync();
-    return Results.NoContent();
+
+    var filter = Builders<User>.Filter.And(
+        Builders<User>.Filter.Eq(u => u.Id, userIdObj),
+        Builders<User>.Filter.ElemMatch(u => u.Goals, g => g.Id == goalId)
+    );
+    var update = Builders<User>.Update
+        .Set("goals.$.name", request.Name)
+        .Set("goals.$.description", request.Description)
+        .Set("goals.$.targetDate", request.TargetDate)
+        .Set("goals.$.startDate", request.StartDate)
+        .Set("goals.$.type", request.Type)
+        .Set("goals.$.targetValue", request.TargetValue);
+
+    var result = await usersCollection.UpdateOneAsync(filter, update);
+    return result.ModifiedCount > 0 ? Results.NoContent() : Results.NotFound();
 })
 .RequireAuthorization()
 .WithName("UpdateGoal");
 
-app.MapDelete("/goals/{id}", async (string id, HevyGoalsDbContext dbContext) =>
+app.MapDelete("/goals/{id}", async (string id, IMongoDatabase mongoDb, HttpContext context) =>
 {
-    var goalId = new GoalId(id);
-    var goal = await dbContext.Goals.FindAsync(goalId);
-    if (goal is null)
-        return Results.NotFound();
-    
-    dbContext.Goals.Remove(goal);
-    await dbContext.SaveChangesAsync();
-    return Results.NoContent();
+    var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
+
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var filter = Builders<User>.Filter.Eq(u => u.Id, new UserId(userId));
+    var update = Builders<User>.Update.PullFilter(u => u.Goals, g => g.Id == new GoalId(id));
+    var result = await usersCollection.UpdateOneAsync(filter, update);
+
+    return result.ModifiedCount > 0 ? Results.NoContent() : Results.NotFound();
 })
 .RequireAuthorization()
 .WithName("DeleteGoal");
@@ -250,7 +282,7 @@ app.MapGet("/auth/login", (HttpContext context) =>
 .WithName("Login");
 
 // This endpoint is called AFTER Google OAuth middleware completes authentication
-app.MapGet("/auth/complete", async (HttpContext context, IMongoDatabase mongoDb, HevyGoalsDbContext dbContext) =>
+app.MapGet("/auth/complete", async (HttpContext context, IMongoDatabase mongoDb) =>
 {
     Console.WriteLine("=== Auth Complete - Processing user ===");
     
@@ -373,76 +405,76 @@ app.MapGet("/auth/me", async (HttpContext context, IMongoDatabase mongoDb) =>
 .RequireAuthorization()
 .WithName("GetCurrentUser");
 
-app.MapGet("/users/{id}", async (string id, HevyGoalsDbContext dbContext) =>
+app.MapGet("/users/{id}", async (string id, IMongoDatabase mongoDb) =>
 {
-    var userId = new UserId(id);
-    var user = await dbContext.Users.FindAsync(userId);
-    
+    var usersCollection = mongoDb.GetCollection<User>("users");
+    var user = await usersCollection.Find(Builders<User>.Filter.Eq(u => u.Id, new UserId(id))).FirstOrDefaultAsync();
+
     if (user is null)
         return Results.NotFound();
-    
+
     return Results.Ok(new { user.Id, user.Name, user.Email, user.ProfilePictureUrl, user.CreatedAt, user.LastLoginAt });
 })
 .WithName("GetUser");
 
 // User Settings endpoints
-app.MapGet("/users/{userId}/settings", async (string userId, HevyGoalsDbContext dbContext, HttpContext context) =>
+app.MapGet("/users/{userId}/settings", async (string userId, IMongoDatabase mongoDb, HttpContext context) =>
 {
     var currentUserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
     if (currentUserId != userId)
         return Results.Forbid();
-    
-    var userIdObj = new UserId(userId);
-    var settings = await dbContext.UserSettings
-        .FirstOrDefaultAsync(s => s.UserId == userIdObj);
-    
+
+    var settingsCollection = mongoDb.GetCollection<UserSettings>("userSettings");
+    var settings = await settingsCollection.Find(Builders<UserSettings>.Filter.Eq(s => s.UserId, new UserId(userId))).FirstOrDefaultAsync();
+
     if (settings is null)
         return Results.NotFound();
-    
+
     return Results.Ok(settings);
 })
 .RequireAuthorization()
 .WithName("GetUserSettings");
 
-app.MapPut("/users/{userId}/settings", async (string userId, UserSettings updatedSettings, HevyGoalsDbContext dbContext, HttpContext context) =>
+app.MapPut("/users/{userId}/settings", async (string userId, UserSettings updatedSettings, IMongoDatabase mongoDb, HttpContext context) =>
 {
     var currentUserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
     if (currentUserId != userId)
         return Results.Forbid();
-    
-    var userIdObj = new UserId(userId);
-    var settings = await dbContext.UserSettings
-        .FirstOrDefaultAsync(s => s.UserId == userIdObj);
-    
+
+    var settingsCollection = mongoDb.GetCollection<UserSettings>("userSettings");
+    var filter = Builders<UserSettings>.Filter.Eq(s => s.UserId, new UserId(userId));
+    var settings = await settingsCollection.Find(filter).FirstOrDefaultAsync();
+
     if (settings is null)
         return Results.NotFound();
-    
-    settings.PersonalToken = updatedSettings.PersonalToken;
-    settings.UIPreferences = updatedSettings.UIPreferences;
-    
-    await dbContext.SaveChangesAsync();
-    return Results.Ok(settings);
+
+    var update = Builders<UserSettings>.Update
+        .Set(s => s.PersonalToken, updatedSettings.PersonalToken)
+        .Set(s => s.UIPreferences, updatedSettings.UIPreferences);
+    await settingsCollection.UpdateOneAsync(filter, update);
+
+    return Results.Ok(updatedSettings);
 })
 .RequireAuthorization()
 .WithName("UpdateUserSettings");
 
-app.MapPatch("/users/{userId}/settings/ui-preferences", async (string userId, UIPreferences preferences, HevyGoalsDbContext dbContext, HttpContext context) =>
+app.MapPatch("/users/{userId}/settings/ui-preferences", async (string userId, UIPreferences preferences, IMongoDatabase mongoDb, HttpContext context) =>
 {
     var currentUserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
     if (currentUserId != userId)
         return Results.Forbid();
-    
-    var userIdObj = new UserId(userId);
-    var settings = await dbContext.UserSettings
-        .FirstOrDefaultAsync(s => s.UserId == userIdObj);
-    
+
+    var settingsCollection = mongoDb.GetCollection<UserSettings>("userSettings");
+    var filter = Builders<UserSettings>.Filter.Eq(s => s.UserId, new UserId(userId));
+    var settings = await settingsCollection.Find(filter).FirstOrDefaultAsync();
+
     if (settings is null)
         return Results.NotFound();
-    
-    settings.UIPreferences = preferences;
-    await dbContext.SaveChangesAsync();
-    
-    return Results.Ok(settings);
+
+    var update = Builders<UserSettings>.Update.Set(s => s.UIPreferences, preferences);
+    await settingsCollection.UpdateOneAsync(filter, update);
+
+    return Results.Ok(preferences);
 })
 .RequireAuthorization()
 .WithName("UpdateUIPreferences");

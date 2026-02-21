@@ -1,4 +1,5 @@
 import GoalList from "@/features/goals/components/GoalList"
+import GoalDialog from "@/features/goals/components/GoalDialog"
 import { Button } from "@/components/ui/button"
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ export default function Goals() {
         <Button onClick={() => setCreateDialogOpen(true)} variant="default" size="lg" className="mb-4">Create New Goal</Button>
       </div>
       <GoalList />
+      <GoalDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
     </div>
   )
 }
